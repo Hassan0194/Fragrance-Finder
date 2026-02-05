@@ -1,0 +1,29 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --cream: #F5F0E8;
+  --sand: #E8E2D8;
+  --stone: #9C9588;
+  --charcoal: #2C2A26;
+  --ink: #1A1917;
+}
+
+body {
+  @apply bg-cream text-ink antialiased;
+}
+
+/* Smooth scroll and focus styles */
+html {
+  scroll-behavior: smooth;
+}
+
+*:focus-visible {
+  @apply outline-2 outline-offset-2 outline-charcoal;
+}
+
+/* Custom selection */
+::selection {
+  @apply bg-charcoal/20 text-ink;
+}
