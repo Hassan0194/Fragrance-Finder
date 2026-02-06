@@ -35,6 +35,21 @@ export interface QuizAnswers {
   genderPreference: GenderPreference;
   seasonPreference?: SeasonPreference;
   intensityPreference?: IntensityPreference;
+  vibeText?: string;
+}
+
+/** Refine results: bias toward more/less of a quality without changing profile */
+export interface RefineFilters {
+  moreSweet?: boolean;
+  moreDark?: boolean;
+  fresher?: boolean;
+  lessIntense?: boolean;
+}
+
+/** Options when fetching recommendations (e.g. occasion override, refine filters) */
+export interface RecommendationOptions {
+  occasionOverride?: Occasion;
+  refine?: RefineFilters;
 }
 
 export interface SignatureProfile {

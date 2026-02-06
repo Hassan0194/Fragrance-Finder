@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, type TouchEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ProgressBar } from "@/components/ProgressBar";
+import { AnimatePresence, motion } from "framer-motion";
+import { QuizProgress } from "@/components/quiz/QuizProgress";
+import { QuizCard } from "@/components/quiz/QuizCard";
 import { ScentIcon } from "@/components/ScentIcon";
+import { Container } from "@/components/layout/Container";
 import type {
   QuizAnswers,
   ScentFamily,
@@ -76,8 +79,10 @@ export default function QuizPage() {
   const router = useRouter();
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<QuizAnswers>(defaultAnswers);
+  const [vibeText, setVibeText] = useState("");
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
 
-  const totalSteps = 7;
+  const totalSteps = 8;
 
   const toggleScent = useCallback((s: ScentFamily) => {
     setAnswers((prev) => ({
@@ -116,8 +121,12 @@ export default function QuizPage() {
     if (step < totalSteps - 1) {
       setStep((s) => s + 1);
     } else {
+      const final = {
+        ...answers,
+        vibeText: vibeText.trim() || undefined,
+      };
       if (typeof window !== "undefined") {
-        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(answers));
+        window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify(final));
       }
       router.push("/result");
     }
@@ -125,229 +134,282 @@ export default function QuizPage() {
 
   const handleBack = () => setStep((s) => Math.max(0, s - 1));
 
-  return (
-    <main className="min-h-screen bg-cream px-4 py-8 pb-24">
-      <div className="mx-auto max-w-lg">
-        <Link
-          href="/"
-          className="mb-8 inline-block font-sans text-sm text-stone underline-offset-2 hover:underline"
-        >
-          ← Back
-        </Link>
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Enter" && canNext()) {
+        e.preventDefault();
+        handleNext();
+      }
+      if (e.key === "Backspace" && step > 0) {
+        const target = e.target as HTMLElement;
+        if (target.tagName !== "INPUT" && target.tagName !== "TEXTAREA") {
+          e.preventDefault();
+          handleBack();
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [step, answers, vibeText]);
 
-        <ProgressBar current={step + 1} total={totalSteps} className="mb-10" />
+  const handleTouchStart = (e: TouchEvent) => {
+    setTouchStartX(e.changedTouches[0]?.clientX ?? null);
+  };
 
-        <div
-          key={step}
-          className="animate-slide-up"
-          style={{ animationDuration: "0.35s" }}
-        >
-          {/* Q1: Scent types */}
-          {step === 0 && (
-            <>
-              <h2 className="font-serif text-2xl text-ink">
-                Which scent types do you love?
-              </h2>
-              <p className="mt-2 text-stone">Select all that appeal to you.</p>
-              <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {SCENT_OPTIONS.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    onClick={() => toggleScent(s)}
-                    className={`flex items-center gap-2 rounded-sm border px-4 py-3 text-left font-sans text-sm transition-all ${
-                      answers.scentTypes.includes(s)
-                        ? "border-charcoal bg-charcoal text-cream"
-                        : "border-sand bg-white text-ink hover:border-stone"
-                    }`}
-                  >
-                    <ScentIcon family={s} />
-                    <span className="capitalize">{s}</span>
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
+  const handleTouchEnd = (e: TouchEvent) => {
+    if (touchStartX === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX;
+    const diff = touchStartX - endX;
+    if (diff > 60 && canNext()) handleNext();
+    if (diff < -60 && step > 0) handleBack();
+    setTouchStartX(null);
+  };
 
-          {/* Q2: Occasion */}
-          {step === 1 && (
-            <>
-              <h2 className="font-serif text-2xl text-ink">
-                When do you wear fragrance most?
-              </h2>
-              <p className="mt-2 text-stone">Pick your main occasion.</p>
-              <div className="mt-6 flex flex-col gap-2">
-                {OCCASION_OPTIONS.map(({ value, label }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setOccasion(value)}
-                    className={`rounded-sm border px-4 py-3 text-left font-sans text-sm transition-all ${
-                      answers.occasion === value
-                        ? "border-charcoal bg-charcoal text-cream"
-                        : "border-sand bg-white text-ink hover:border-stone"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
+  const stepVariants = {
+    hidden: { opacity: 0, y: 20 },
+    show: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeInOut" } },
+    exit: { opacity: 0, y: -20, transition: { duration: 0.4, ease: "easeInOut" } },
+  };
 
-          {/* Q3: Vibe */}
-          {step === 2 && (
-            <>
-              <h2 className="font-serif text-2xl text-ink">
-                What vibe do you want?
-              </h2>
-              <p className="mt-2 text-stone">Clean, bold, mysterious, or warm.</p>
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                {VIBE_OPTIONS.map(({ value, label }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setVibe(value)}
-                    className={`rounded-sm border px-4 py-3 text-left font-sans text-sm transition-all ${
-                      answers.vibe === value
-                        ? "border-charcoal bg-charcoal text-cream"
-                        : "border-sand bg-white text-ink hover:border-stone"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          {/* Q4: Sweetness */}
-          {step === 3 && (
-            <>
-              <h2 className="font-serif text-2xl text-ink">
-                How much sweetness do you like?
-              </h2>
-              <p className="mt-2 text-stone">1 = not sweet, 5 = very sweet.</p>
-              <div className="mt-6 flex flex-wrap gap-2">
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setSweetness(n)}
-                    className={`h-12 w-12 rounded-sm border font-sans text-sm transition-all ${
-                      answers.sweetnessTolerance === n
-                        ? "border-charcoal bg-charcoal text-cream"
-                        : "border-sand bg-white text-ink hover:border-stone"
-                    }`}
-                  >
-                    {n}
-                  </button>
-                ))}
-              </div>
-              <p className="mt-3 text-sm text-stone">
-                You chose: {answers.sweetnessTolerance}
+  const renderStep = () => {
+    switch (step) {
+      case 0:
+        return (
+          <>
+            <h2 className="font-serif text-display text-offwhite">
+              Which scent families call to you?
+            </h2>
+            <p className="mt-3 font-sans text-body text-offwhite/70">
+              Choose all that feel like you.
+            </p>
+            <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-3">
+              {SCENT_OPTIONS.map((s) => (
+                <QuizCard
+                  key={s}
+                  selected={answers.scentTypes.includes(s)}
+                  onClick={() => toggleScent(s)}
+                >
+                  <span className="flex items-center gap-3">
+                    <ScentIcon family={s} className="text-2xl" />
+                    <span className="font-sans text-body capitalize">{s}</span>
+                  </span>
+                </QuizCard>
+              ))}
+            </div>
+          </>
+        );
+      case 1:
+        return (
+          <>
+            <h2 className="font-serif text-display text-offwhite">
+              When does your scent speak loudest?
+            </h2>
+            <p className="mt-3 font-sans text-body text-offwhite/70">
+              Select your main occasion.
+            </p>
+            <div className="mt-8 flex flex-col gap-3">
+              {OCCASION_OPTIONS.map(({ value, label }) => (
+                <QuizCard
+                  key={value}
+                  selected={answers.occasion === value}
+                  onClick={() => setOccasion(value)}
+                >
+                  <span className="font-sans text-body">{label}</span>
+                </QuizCard>
+              ))}
+            </div>
+          </>
+        );
+      case 2:
+        return (
+          <>
+            <h2 className="font-serif text-display text-offwhite">
+              What mood do you want to leave behind?
+            </h2>
+            <p className="mt-3 font-sans text-body text-offwhite/70">
+              Clean, bold, mysterious, or warm.
+            </p>
+            <div className="mt-8 grid grid-cols-2 gap-4">
+              {VIBE_OPTIONS.map(({ value, label }) => (
+                <QuizCard
+                  key={value}
+                  selected={answers.vibe === value}
+                  onClick={() => setVibe(value)}
+                >
+                  <span className="font-sans text-body">{label}</span>
+                </QuizCard>
+              ))}
+            </div>
+          </>
+        );
+      case 3:
+        return (
+          <>
+            <h2 className="font-serif text-display text-offwhite">
+              How sweet should it feel?
+            </h2>
+            <p className="mt-3 font-sans text-body text-offwhite/70">
+              1 = barely sweet, 5 = decadent.
+            </p>
+            <div className="mt-8 flex flex-row gap-3">
+              {[1, 2, 3, 4, 5].map((n) => (
+                <QuizCard
+                  key={n}
+                  selected={answers.sweetnessTolerance === n}
+                  onClick={() => setSweetness(n)}
+                >
+                  <span className="font-serif text-headline">{n}</span>
+                </QuizCard>
+              ))}
+            </div>
+          </>
+        );
+      case 4:
+        return (
+          <>
+            <h2 className="font-serif text-display text-offwhite">
+              Preferred fragrance style?
+            </h2>
+            <p className="mt-3 font-sans text-body text-offwhite/70">
+              Optional—this helps us tune the fit.
+            </p>
+            <div className="mt-8 flex flex-col gap-3">
+              {GENDER_OPTIONS.map(({ value, label }) => (
+                <QuizCard
+                  key={value}
+                  selected={answers.genderPreference === value}
+                  onClick={() => setGender(value)}
+                >
+                  <span className="font-sans text-body">{label}</span>
+                </QuizCard>
+              ))}
+            </div>
+          </>
+        );
+      case 5:
+        return (
+          <>
+            <h2 className="font-serif text-display text-offwhite">
+              Which season feels like you?
+            </h2>
+            <p className="mt-3 font-sans text-body text-offwhite/70">
+              Optional—we’ll lean toward this.
+            </p>
+            <div className="mt-8 flex flex-col gap-3">
+              {SEASON_OPTIONS.map(({ value, label }) => (
+                <QuizCard
+                  key={value}
+                  selected={answers.seasonPreference === value}
+                  onClick={() => setSeason(value)}
+                >
+                  <span className="font-sans text-body">{label}</span>
+                </QuizCard>
+              ))}
+            </div>
+          </>
+        );
+      case 6:
+        return (
+          <>
+            <h2 className="font-serif text-display text-offwhite">
+              Preferred intensity?
+            </h2>
+            <p className="mt-3 font-sans text-body text-offwhite/70">
+              Soft, moderate, or strong.
+            </p>
+            <div className="mt-8 flex flex-col gap-3">
+              {INTENSITY_OPTIONS.map(({ value, label }) => (
+                <QuizCard
+                  key={value}
+                  selected={answers.intensityPreference === value}
+                  onClick={() => setIntensity(value)}
+                >
+                  <span className="font-sans text-body">{label}</span>
+                </QuizCard>
+              ))}
+            </div>
+          </>
+        );
+      case 7:
+        return (
+          <>
+            <h2 className="font-serif text-display text-offwhite">
+              Describe your vibe in one sentence
+            </h2>
+            <p className="mt-3 font-sans text-body text-offwhite/70">
+              Optional. “Warm and smoky in winter” or “Clean and minimal.”
+            </p>
+            <div className="mt-8">
+              <textarea
+                value={vibeText}
+                onChange={(e) => setVibeText(e.target.value)}
+                placeholder="e.g. Moody, magnetic, and unforgettable..."
+                rows={3}
+                maxLength={120}
+                className="w-full resize-none rounded-2xl border border-white/10 bg-charcoal/70 px-4 py-3 font-sans text-body text-offwhite placeholder:text-offwhite/40 focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/20"
+              />
+              <p className="mt-2 font-sans text-caption text-offwhite/50">
+                We use this only to refine your scent profile.
               </p>
-            </>
-          )}
+            </div>
+          </>
+        );
+      default:
+        return null;
+    }
+  };
 
-          {/* Q5: Gender */}
-          {step === 4 && (
-            <>
-              <h2 className="font-serif text-2xl text-ink">
-                Preferred fragrance style?
-              </h2>
-              <p className="mt-2 text-stone">We’ll match accordingly.</p>
-              <div className="mt-6 flex flex-col gap-2">
-                {GENDER_OPTIONS.map(({ value, label }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setGender(value)}
-                    className={`rounded-sm border px-4 py-3 text-left font-sans text-sm transition-all ${
-                      answers.genderPreference === value
-                        ? "border-charcoal bg-charcoal text-cream"
-                        : "border-sand bg-white text-ink hover:border-stone"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          {/* Q6: Season */}
-          {step === 5 && (
-            <>
-              <h2 className="font-serif text-2xl text-ink">
-                Favorite season to wear fragrance?
-              </h2>
-              <p className="mt-2 text-stone">Optional—we’ll lean toward this.</p>
-              <div className="mt-6 flex flex-col gap-2">
-                {SEASON_OPTIONS.map(({ value, label }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setSeason(value)}
-                    className={`rounded-sm border px-4 py-3 text-left font-sans text-sm transition-all ${
-                      answers.seasonPreference === value
-                        ? "border-charcoal bg-charcoal text-cream"
-                        : "border-sand bg-white text-ink hover:border-stone"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-
-          {/* Q7: Intensity */}
-          {step === 6 && (
-            <>
-              <h2 className="font-serif text-2xl text-ink">
-                Preferred intensity?
-              </h2>
-              <p className="mt-2 text-stone">Soft, moderate, or strong.</p>
-              <div className="mt-6 flex flex-col gap-2">
-                {INTENSITY_OPTIONS.map(({ value, label }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => setIntensity(value)}
-                    className={`rounded-sm border px-4 py-3 text-left font-sans text-sm transition-all ${
-                      answers.intensityPreference === value
-                        ? "border-charcoal bg-charcoal text-cream"
-                        : "border-sand bg-white text-ink hover:border-stone"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-
-        <div className="mt-12 flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={handleBack}
-            disabled={step === 0}
-            className="font-sans text-sm text-stone disabled:opacity-40 hover:text-ink"
+  return (
+    <>
+      <div className="grain" aria-hidden />
+      <main
+        className="min-h-screen cinematic-bg py-10 pb-24"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+      >
+        <Container size="md">
+          <Link
+            href="/"
+            className="mb-8 inline-block font-sans text-caption text-offwhite/60 underline-offset-2 transition-colors hover:text-accent/70"
           >
-            Back
-          </button>
-          <button
-            type="button"
-            onClick={handleNext}
-            disabled={!canNext()}
-            className="rounded-sm bg-ink px-6 py-3 font-sans text-sm font-medium text-cream disabled:opacity-50 hover:bg-charcoal"
-          >
-            {step === totalSteps - 1 ? "See my results" : "Next"}
-          </button>
-        </div>
-      </div>
-    </main>
+            ← Back
+          </Link>
+
+          <QuizProgress current={step + 1} total={totalSteps} className="mb-12" />
+
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={step}
+              variants={stepVariants}
+              initial="hidden"
+              animate="show"
+              exit="exit"
+              className="min-h-[420px]"
+            >
+              {renderStep()}
+            </motion.div>
+          </AnimatePresence>
+
+          <div className="mt-14 flex items-center justify-between gap-6">
+            <button
+              type="button"
+              onClick={handleBack}
+              disabled={step === 0}
+              className="font-sans text-body text-offwhite/60 transition-colors disabled:opacity-40 hover:text-accent/70"
+            >
+              Back
+            </button>
+            <button
+              type="button"
+              onClick={handleNext}
+              disabled={!canNext()}
+              className="rounded-full bg-accent px-8 py-3.5 font-sans text-sm font-medium uppercase tracking-[0.2em] text-obsidian shadow-soft transition-all disabled:opacity-50 hover:bg-accent/70 btn-press"
+            >
+              {step === totalSteps - 1 ? "Reveal my results" : "Next"}
+            </button>
+          </div>
+        </Container>
+      </main>
+    </>
   );
 }

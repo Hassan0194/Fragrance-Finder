@@ -3,27 +3,115 @@
 @tailwind utilities;
 
 :root {
-  --cream: #F5F0E8;
-  --sand: #E8E2D8;
-  --stone: #9C9588;
-  --charcoal: #2C2A26;
-  --ink: #1A1917;
+  --obsidian: #0A0A0B;
+  --charcoal: #141416;
+  --smoke: #2A2A2E;
+  --offwhite: #EDEDED;
+  --accent: #C77A2D;
+  --accent-soft: #E59A4A;
 }
 
-body {
-  @apply bg-cream text-ink antialiased;
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-obsidian text-offwhite antialiased font-sans;
+    font-feature-settings: "kern" 1, "liga" 1;
+  }
+
+  *:focus-visible {
+    @apply outline-2 outline-offset-2 outline-charcoal;
+  }
+
+  ::selection {
+    @apply bg-accent/20 text-offwhite;
+  }
 }
 
-/* Smooth scroll and focus styles */
-html {
-  scroll-behavior: smooth;
+/* Subtle grain overlay */
+.grain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
 }
 
-*:focus-visible {
-  @apply outline-2 outline-offset-2 outline-charcoal;
+/* Cinematic animated background */
+.cinematic-bg {
+  background:
+    radial-gradient(800px 400px at 10% 10%, rgba(199, 122, 45, 0.12), transparent 60%),
+    linear-gradient(180deg, #0A0A0B 0%, #141416 45%, #0A0A0B 100%);
+  background-size: 120% 120%;
+  animation: cinematicShift 18s ease-in-out infinite;
 }
 
-/* Custom selection */
-::selection {
-  @apply bg-charcoal/20 text-ink;
+@keyframes cinematicShift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
 }
+
+/* Soft decorative blob (hero) */
+.hero-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.35;
+  pointer-events: none;
+}
+.hero-blob-1 {
+  width: 400px;
+  height: 400px;
+  background: rgba(199, 122, 45, 0.28);
+  top: -100px;
+  right: -100px;
+  animation: float 8s ease-in-out infinite;
+}
+.hero-blob-2 {
+  width: 300px;
+  height: 300px;
+  background: rgba(42, 42, 46, 0.6);
+  bottom: -50px;
+  left: -80px;
+  animation: float 6s ease-in-out infinite 1s;
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-15px); }
+}
+
+/* Card hover */
+.card-hover {
+  @apply transition-all duration-300 ease-out;
+}
+.card-hover:hover {
+  @apply -translate-y-1 shadow-cardHover;
+}
+
+/* Button press */
+.btn-press:active {
+  transform: scale(0.98);
+}
+
+.glass-panel {
+  background: rgba(20, 20, 22, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 24px 60px -40px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(16px);
+}
+
+.glow-ring {
+  box-shadow: 0 0 30px -8px rgba(199, 122, 45, 0.5);
+}
+
+/* Stagger delays */
+.stagger-1 { animation-delay: 0.05s; }
+.stagger-2 { animation-delay: 0.1s; }
+.stagger-3 { animation-delay: 0.15s; }
+.stagger-4 { animation-delay: 0.2s; }
+.stagger-5 { animation-delay: 0.25s; }
+.stagger-6 { animation-delay: 0.3s; }
